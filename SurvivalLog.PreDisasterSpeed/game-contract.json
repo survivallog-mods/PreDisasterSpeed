@@ -1,0 +1,28 @@
+{
+  "contractSpec": 1,
+  "verifiedGamekb": "2026-12-30_27783103",
+  "hooks": [
+    { "type": "GameCore.HotUpdate.ReduxUI.WebUIVm", "member": "HandleCallback", "kind": "harmony", "sig": "(string,string)", "why": "观察 CoreUI0 中继的 PDS_SPEED 回调并调用官方调速" },
+    { "type": "GameCore.HotUpdate.Battle.Logic.GameTimeManager", "member": "ChangeGameSpeed", "kind": "harmony", "sig": "(int)", "why": "TrueThreeX 开启时手动挂载，灾前 3 档临时将 ChapterSpeedUp2 置 3 后还原" }
+  ],
+  "events": [
+    { "kind": "postMessage", "name": "PDS_SPEED", "pageId": "CoreUI0", "why": "灾前五键倍速条点击回传目标档位" },
+    { "kind": "redux", "name": "Ac_CoreUI1_SpeedChange", "why": "复用官方调速 Action 触发 GameTimeManager 变速" }
+  ],
+  "tables": [
+    { "table": "Config_Chapter", "cols": ["WorldStateType","SpeedUp1","SpeedUp2"], "invariant": "读取灾前章节(WorldStateType==1)的二倍/三倍倍率用于按钮高亮映射" }
+  ],
+  "enums": [
+    { "type": "GameCore.HotUpdate.WorldStateType", "used": [1], "why": "仅在灾前章节(PreDisaster=1)读取倍率与执行 TrueThreeX 校正" }
+  ],
+  "webui": {
+    "pages": [
+      { "dir": "CoreUI0", "mode": "inject", "anchors": [".action-row",".bottom-left",".top-center","WebUI_CoreUI0_TimeScaleMsg"], "risk": "五键倍速条挂入 .action-row（兜底 .bottom-left/.top-center）并监听官方 TimeScaleMsg 同步高亮" }
+    ]
+  },
+  "chains": [
+    "PdsTicker(2s) -> Injector.Tick -> CoreUI0 iframe 注入 page.js + __PdsBoot(Config_Chapter.SpeedUp1/2)",
+    "CoreUI0 postMessage(PDS_SPEED) / 热键 ~1234 -> WebUIVm.HandleCallback Prefix -> SpeedLink.SetSpeed -> Ac_CoreUI1_SpeedChange.SendAction",
+    "TrueThreeX=true -> GameTimeManager.ChangeGameSpeed Prefix/Postfix -> 临时替换 ChapterSpeedUp2=3 不影响睡眠跳夜"
+  ]
+}
